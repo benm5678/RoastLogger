@@ -6,7 +6,44 @@ const debug = debugParam || isFileProtocol;
 
 const DB_COLLECTION = debug ? "roast_logs_test" : "roast_logs";
 const ROAST_LOAD_ATTEMPTS = 3;
+const ROAST_LOAD_TIMEOUT_MS = 15000;
+const SAVE_ATTEMPTS = 3;
+const SAVE_TIMEOUT_MS = 15000;
 let roastDocuments = [];
+
+function withTimeout(promise, timeoutMs, operationName) {
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(`${operationName} timed out after ${timeoutMs / 1000} seconds`)), timeoutMs);
+  });
+
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
+}
+
+function describeError(error) {
+  if (error && typeof error === 'object') {
+    const details = [error.code, error.message].filter(Boolean).join(': ');
+    if (details) return details;
+  }
+  return String(error);
+}
+
+async function retryFirestoreOperation(operation, attempts, timeoutMs, operationName) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await withTimeout(Promise.resolve().then(operation), timeoutMs, operationName);
+    } catch (error) {
+      lastError = error;
+      console.error(`${operationName} failed (attempt ${attempt}/${attempts}):`, error);
+      if (attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      }
+    }
+  }
+
+  throw new Error(`${operationName} failed after ${attempts} attempts: ${describeError(lastError)}`);
+}
 
 class BluetoothRoastLogger {
   constructor(debug = false) {
@@ -22,6 +59,8 @@ class BluetoothRoastLogger {
     this.roastStartTime = null;
     this.noSleep = new NoSleep(); // Initialize NoSleep.js
     this.logStartTime = null; // Tracks when logging starts
+    this.savePromise = null;
+    this.savePending = false;
 
     this.initChart();
   }
@@ -733,10 +772,34 @@ class BluetoothRoastLogger {
   }
 
   saveRoastData() {
+    this.savePending = true;
+    if (!this.savePromise) {
+      this.savePromise = this.flushSaveRequests()
+        .catch((error) => {
+          showError(`Failed to save roast data! | ${describeError(error)}`);
+        })
+        .finally(() => {
+          this.savePromise = null;
+          if (this.savePending) {
+            this.saveRoastData();
+          }
+        });
+    }
+    return this.savePromise;
+  }
+
+  async flushSaveRequests() {
+    while (this.savePending) {
+      this.savePending = false;
+      await this.saveRoastDataOnce();
+    }
+  }
+
+  async saveRoastDataOnce() {
     const db = firebase.firestore();
     const docName = this.roastEndTime ? `roast_${this.roastStartTime.toISOString().replace(/[:.-]/g, '')}` : 'active';
-
-    db.collection(DB_COLLECTION).doc(docName).set({
+    const roastDocument = db.collection(DB_COLLECTION).doc(docName);
+    const roastData = {
       roastStartTime: this.roastStartTime ?? null,
       roastEndTime: this.roastEndTime ?? null,
       coffeeBatchNum: this.getCoffeeBatchNum(),
@@ -744,20 +807,24 @@ class BluetoothRoastLogger {
       coffeeAmount: this.getCoffeeAmount(),
       coffeePostAmount: this.getCoffeePostAmount(),
       logData: this.logData,
-    }).then(() => {
-      console.log(`Saved roast data as '${docName}' in db!`);
-    }).catch((error) => {
-      showError(`Failed to save roast data to database! | ${error}`);
-    });
+    };
+
+    await retryFirestoreOperation(
+      () => roastDocument.set(roastData),
+      SAVE_ATTEMPTS,
+      SAVE_TIMEOUT_MS,
+      `Saving roast data as '${docName}'`
+    );
+    console.log(`Saved roast data as '${docName}' in db!`);
 
     if (this.roastEndTime) {
-      db.collection(DB_COLLECTION).doc('active').delete()
-        .then(() => {
-          console.log('Deleted the active roast document.');
-        })
-        .catch((error) => {
-          showError(`Failed to delete the active roast document! | ${error}`);
-        });
+      await retryFirestoreOperation(
+        () => db.collection(DB_COLLECTION).doc('active').delete(),
+        SAVE_ATTEMPTS,
+        SAVE_TIMEOUT_MS,
+        'Deleting the active roast document'
+      );
+      console.log('Deleted the active roast document.');
     }
   }
 
@@ -935,7 +1002,11 @@ async function loadRoastNames() {
         showRoastLoadProgress(`Retrying roast load (${attempt}/${ROAST_LOAD_ATTEMPTS})...`);
 
       try {
-        querySnapshot = await roastQuery.get();
+        querySnapshot = await withTimeout(
+          roastQuery.get(),
+          ROAST_LOAD_TIMEOUT_MS,
+          'Roast list request'
+        );
         break;
       } catch (error) {
         console.error(`Error loading roasts (attempt ${attempt}/${ROAST_LOAD_ATTEMPTS}):`, error);
