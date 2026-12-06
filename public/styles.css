@@ -446,9 +446,11 @@ input:focus-visible,
 .dev { background-color: #a88c62; }
 
 canvas {
+  flex: 1 1 0;
+  min-height: 280px;
   width: 100% !important;
   max-width: 100%;
-  height: clamp(280px, 42vh, 520px) !important;
+  height: auto !important;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
@@ -524,8 +526,5 @@ canvas {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  canvas {
-    height: 360px !important;
-  }
 }
 
