@@ -5,6 +5,8 @@ const isFileProtocol = window.location.protocol === "file:";
 const debug = debugParam || isFileProtocol;
 
 const DB_COLLECTION = debug ? "roast_logs_test" : "roast_logs";
+const ROAST_LOAD_ATTEMPTS = 3;
+let roastDocuments = [];
 
 class BluetoothRoastLogger {
   constructor(debug = false) {
@@ -826,7 +828,7 @@ document.getElementById("saveButton").addEventListener("click", () => {
   roastLogger.saveRoastData();
 });
 
-document.getElementById('loadButton').addEventListener('click', loadRoastNames);
+document.getElementById('loadButton').addEventListener('click', () => loadRoastNames());
 
 document.getElementById("pinButton").addEventListener("click", () => {
   roastLogger.targetRoastData();
@@ -840,6 +842,8 @@ document.getElementById("unpinButton").addEventListener("click", () => {
 document.getElementById('closeRoastSelectionPopup').addEventListener('click', () => {
   document.getElementById('roastSelectionPopup').style.display = 'none';
 });
+
+document.getElementById('roastSearchInput').addEventListener('input', filterRoastNames);
 
 document.getElementById('enableAlarmCheckbox').addEventListener('change', function () {
   const maxTempInput = document.getElementById('maxTempInput');
@@ -885,35 +889,107 @@ function getVoice() {
   }
 }
 
-function loadRoastNames() {
-  const db = firebase.firestore();
-  const collectionRef = db.collection(DB_COLLECTION);
+async function loadRoastNames() {
+  const loadButton = document.getElementById('loadButton');
+  const popup = document.getElementById('roastSelectionPopup');
+  const roastNamesList = document.getElementById('roastNamesList');
+  const searchInput = document.getElementById('roastSearchInput');
+  popup.style.display = 'flex';
+  popup.classList.add('is-loading');
+  loadButton.disabled = true;
+  searchInput.disabled = true;
+  showRoastLoadProgress('Loading roasts...');
 
-  collectionRef.where(firebase.firestore.FieldPath.documentId(), '>=', 'roast_')
-    .orderBy('roastStartTime', 'desc')
-    .limit(15)
-    .get()
-    .then((querySnapshot) => {
-      const roastNamesList = document.getElementById('roastNamesList');
-      roastNamesList.innerHTML = ''; // Clear existing list
+  try {
+    const db = firebase.firestore();
+    const collectionRef = db.collection(DB_COLLECTION);
+    const roastQuery = collectionRef.where(firebase.firestore.FieldPath.documentId(), '>=', 'roast_')
+      .orderBy('roastStartTime', 'desc');
+    let querySnapshot;
 
-      querySnapshot.forEach((doc) => {
-        const roastDate = doc.data().roastStartTime.toDate().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-        const coffeeBatchNum = doc.data().coffeeBatchNum;
-        const coffeeName = doc.data().coffeeName;
-        const roastButton = document.createElement('button');
-        roastButton.className = 'roast-name-button';
-        roastButton.setAttribute('data-id', doc.id);
-        roastButton.innerHTML = `#${coffeeBatchNum} - ${coffeeName} - ${roastDate}`;
-        roastButton.addEventListener('click', () => loadRoastDetails(doc));
-        roastNamesList.appendChild(roastButton);
-      });
+    for (let attempt = 1; attempt <= ROAST_LOAD_ATTEMPTS; attempt++) {
+      if (attempt > 1)
+        showRoastLoadProgress(`Retrying roast load (${attempt}/${ROAST_LOAD_ATTEMPTS})...`);
 
-      document.getElementById('roastSelectionPopup').style.display = 'block';
-    })
-    .catch((error) => {
-      console.error("Error loading roasts: ", error);
-    });
+      try {
+        querySnapshot = await roastQuery.get();
+        break;
+      } catch (error) {
+        console.error(`Error loading roasts (attempt ${attempt}/${ROAST_LOAD_ATTEMPTS}):`, error);
+        if (attempt === ROAST_LOAD_ATTEMPTS) {
+          showRoastLoadError(error);
+          return;
+        }
+
+        showRoastLoadProgress(`Unable to load roasts. Retrying (${attempt + 1}/${ROAST_LOAD_ATTEMPTS})...`);
+        await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      }
+    }
+
+    roastDocuments = querySnapshot.docs;
+    document.getElementById('roastSearchInput').value = '';
+    filterRoastNames();
+  } catch (error) {
+    console.error("Unable to initialize roast loading:", error);
+    showRoastLoadError(error);
+  } finally {
+    loadButton.disabled = false;
+    searchInput.disabled = false;
+    popup.classList.remove('is-loading');
+  }
+}
+
+function showRoastLoadProgress(message) {
+  const progress = document.createElement('div');
+  progress.className = 'roast-load-progress';
+  const spinner = document.createElement('div');
+  spinner.className = 'roast-load-spinner';
+  spinner.setAttribute('aria-hidden', 'true');
+  const status = document.createElement('p');
+  status.textContent = message;
+  progress.append(spinner, status);
+  document.getElementById('roastNamesList').replaceChildren(progress);
+}
+
+function showRoastLoadError(error) {
+  const roastNamesList = document.getElementById('roastNamesList');
+  roastNamesList.innerHTML = '';
+  const errorMessage = document.createElement('p');
+  const errorDetails = error && error.code
+    ? `${error.code}: ${error.message || 'Unknown error'}`
+    : error && error.message || String(error);
+  errorMessage.textContent = `Could not load roasts: ${errorDetails}. Check your connection and try again.`;
+  const retryButton = document.createElement('button');
+  retryButton.className = 'roast-name-button';
+  retryButton.textContent = 'Retry';
+  retryButton.addEventListener('click', () => loadRoastNames());
+  roastNamesList.append(errorMessage, retryButton);
+}
+
+function filterRoastNames() {
+  const searchTerm = document.getElementById('roastSearchInput').value.trim().toLocaleLowerCase();
+  const roastNamesList = document.getElementById('roastNamesList');
+  roastNamesList.innerHTML = '';
+
+  const matchingRoasts = roastDocuments.filter((doc) => {
+    const data = doc.data();
+    return `${data.coffeeBatchNum} ${data.coffeeName || ''}`.toLocaleLowerCase().includes(searchTerm);
+  });
+
+  if (matchingRoasts.length === 0) {
+    roastNamesList.textContent = 'No matching roasts.';
+    return;
+  }
+
+  matchingRoasts.forEach((doc) => {
+    const roast = doc.data();
+    const roastDate = roast.roastStartTime.toDate().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    const roastButton = document.createElement('button');
+    roastButton.className = 'roast-name-button';
+    roastButton.textContent = `#${roast.coffeeBatchNum} - ${roast.coffeeName || ''} - ${roastDate}`;
+    roastButton.addEventListener('click', () => loadRoastDetails(doc));
+    roastNamesList.appendChild(roastButton);
+  });
 }
 
 function loadLastRoast(processRoastDataCallback) {
