@@ -789,7 +789,7 @@ class BluetoothRoastLogger {
 
     this.setCoffeeBatchNum(roastData.coffeeBatchNum ?? '0');
     this.setCoffeeName(roastData.coffeeName ?? '');
-    this.setCoffeeAmount(roastData.coffeeAmount ?? 150, roastData.coffeePostAmount ?? "");
+    this.setCoffeeAmount(roastData.coffeeAmount ?? 120, roastData.coffeePostAmount ?? "");
 
     this.updateUIState();
     this.updateChart();
@@ -845,12 +845,35 @@ document.getElementById('closeRoastSelectionPopup').addEventListener('click', ()
 
 document.getElementById('roastSearchInput').addEventListener('input', filterRoastNames);
 
-document.getElementById('enableAlarmCheckbox').addEventListener('change', function () {
-  const maxTempInput = document.getElementById('maxTempInput');
+const enableAlarmCheckbox = document.getElementById('enableAlarmCheckbox');
+const maxTempInput = document.getElementById('maxTempInput');
+const alarmCookieOptions = 'max-age=31536000; path=/; SameSite=Lax';
+
+function getCookie(name) {
+  const cookie = document.cookie.split('; ').find(item => item.startsWith(`${name}=`));
+  return cookie ? cookie.slice(name.length + 1) : null;
+}
+
+const savedAlarmEnabled = getCookie('tempAlarmEnabled');
+if (savedAlarmEnabled !== null) {
+  enableAlarmCheckbox.checked = savedAlarmEnabled === 'true';
+}
+const savedMaxTemp = getCookie('maxTemp');
+if (savedMaxTemp !== null) {
+  maxTempInput.value = savedMaxTemp;
+}
+maxTempInput.style.display = enableAlarmCheckbox.checked ? 'inline-block' : 'none';
+
+enableAlarmCheckbox.addEventListener('change', function () {
   maxTempInput.style.display = this.checked ? 'inline-block' : 'none';
+  document.cookie = `tempAlarmEnabled=${this.checked}; ${alarmCookieOptions}`;
   if (this.checked) {
     speakWithVoice(""); // Required to enable on iOS from human click
   }
+});
+
+maxTempInput.addEventListener('input', function () {
+  document.cookie = `maxTemp=${this.value}; ${alarmCookieOptions}`;
 });
 
 document.getElementById('coffeeName').addEventListener('input', function () {
