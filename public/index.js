@@ -475,7 +475,10 @@ class BluetoothRoastLogger {
   updateChart() {
     // Determine the earliest logTime (either filtered data or entire data)
     const earliestTime = this.roastStartTime || Math.min(...this.logData.map(entry => entry.logTime));
-    const filteredData = this.logData.filter(entry => entry.logTime >= earliestTime);
+    const filteredData = this.logData.filter(entry =>
+      (!this.roastStartTime || entry.logTime >= this.roastStartTime) &&
+      (!this.roastEndTime || entry.logTime <= this.roastEndTime)
+    );
 
     // Load data to match
     if (this.roastDataToMatch) {
@@ -544,6 +547,12 @@ class BluetoothRoastLogger {
   }
 
   updateStageTimes(dataset) {
+    if (dataset.length < 2) {
+      document.getElementById("fc-time").textContent = '-';
+      this.drawBar(0, null, null, null);
+      return;
+    }
+
     // Initialize stage times
     let dryDoneTime = null;
     let maillardDoneTime = null;
@@ -552,6 +561,11 @@ class BluetoothRoastLogger {
     // Determine the earliest logTime
     const earliestTime = Math.min(...dataset.map(entry => entry.x));
     const totalRoastTime = (Math.max(...dataset.map(entry => entry.x)) - earliestTime) / 1000; // Total roast time in seconds
+    if (totalRoastTime <= 0) {
+      document.getElementById("fc-time").textContent = '-';
+      this.drawBar(0, null, null, null);
+      return;
+    }
 
     // Process data to find stage times [skip if we're logging and not roasting yet]
     if (!(this.isLogging() && !this.isRoasting())) {
@@ -761,13 +775,6 @@ class BluetoothRoastLogger {
     // Load start/end times
     roastData.roastStartTime = roastData.roastStartTime ? roastData.roastStartTime.toDate() : null;
     roastData.roastEndTime = roastData.roastEndTime ? roastData.roastEndTime.toDate() : null;
-    if (roastData.roastEndTime) {
-      const adjustedRoastData = this.getAdjustedRoastData(roastData.logData, roastData.roastStartTime, roastData.roastEndTime); // Adjust data once roast finished to get accurat start/stop
-      roastData.logData = adjustedRoastData.updatedLogData;
-      roastData.roastStartTime = adjustedRoastData.startTime;
-      roastData.roastEndTime = adjustedRoastData.endTime;
-      this.updateRoastDuration(roastData.roastEndTime - roastData.roastStartTime);
-    }
 
     // Load info
     this.logData = roastData.logData;
@@ -784,47 +791,6 @@ class BluetoothRoastLogger {
 
     this.updateUIState();
     this.updateChart();
-  }
-
-  getAdjustedRoastData(logData, roastStartTime, roastEndTime) {
-    if (!logData || logData.length === 0) return { startTime: null, endTime: null, updatedLogData: [] };
-
-    let startTime = null;
-    let endTime = null;
-    let highestBT = -Infinity;
-    let highestBTIndex = -1;
-
-    // Find the start time
-    for (let i = 0; i < logData.length; i++) {
-      if (logData[i].logTime < roastStartTime) continue; // Skip points before roast start
-
-      if (logData[i].BT > highestBT) {
-        highestBT = logData[i].BT;
-        highestBTIndex = i;
-      } else if (logData[i].BT < highestBT) {
-        startTime = logData[highestBTIndex].logTime;
-        break;
-      }
-    }
-
-    // Find the end time
-    highestBT = -Infinity;
-    let endIndex = -1;
-    for (let i = logData.length - 1; i >= 0; i--) {
-      if (logData[i].logTime > roastEndTime) continue; // Skip points after roast end
-      if (logData[i].logTime <= roastStartTime) break; // Skip points before roast start
-
-      if (logData[i].BT > highestBT) {
-        highestBT = logData[i].BT;
-        endTime = logData[i].logTime;
-        endIndex = i;
-      }
-    }
-
-    // Trim the logData array
-    const updatedLogData = logData.slice(highestBTIndex, endIndex + 1);
-
-    return { startTime, endTime, updatedLogData };
   }
 }
 
