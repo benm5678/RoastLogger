@@ -75,32 +75,75 @@ class BluetoothRoastLogger {
           {
             label: 'BT',
             data: [],
-            borderColor: 'rgba(72, 152, 214, 1)',
-            backgroundColor: 'rgba(72, 152, 214, 0.2)',
+            borderColor: 'rgba(57, 120, 168, 1)',
+            backgroundColor: 'rgba(57, 120, 168, 0.12)',
             fill: false,
             tension: 0.1,
+            borderWidth: 2.5,
+            pointRadius: 0,
           },
           {
             label: 'ET',
             data: [],
-            borderColor: 'rgba(212, 20, 61, 1)',
-            backgroundColor: 'rgba(212, 20, 61, 0.2)',
+            borderColor: 'rgba(184, 92, 92, 1)',
+            backgroundColor: 'rgba(184, 92, 92, 0.10)',
             fill: false,
             tension: 0.1,
+            borderWidth: 2.5,
+            pointRadius: 0,
           },
           {
             label: 'RoR',
             data: [],
-            borderColor: 'rgba(65, 172, 67, 1)',
-            backgroundColor: 'rgba(65, 172, 67, 0.2)',
+            borderColor: 'rgba(79, 138, 114, 1)',
+            backgroundColor: 'rgba(79, 138, 114, 0.10)',
             fill: false,
             tension: 0.1,
+            borderWidth: 2.5,
+            pointRadius: 0,
             yAxisID: 'y1'
           }
         ]
       },
       options: {
         animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: {
+          padding: 8
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+            align: 'end',
+            labels: {
+              usePointStyle: true,
+              pointStyle: 'circle',
+              boxWidth: 7,
+              boxHeight: 7,
+              padding: 14,
+              color: '#687684',
+              font: {
+                family: 'DM Sans',
+                size: 16,
+                weight: 600
+              }
+            }
+          },
+          tooltip: {
+            titleFont: {
+              family: 'DM Sans',
+              size: 15,
+              weight: 600
+            },
+            bodyFont: {
+              family: 'DM Sans',
+              size: 14,
+              weight: 500
+            },
+            padding: 12
+          }
+        },
         scales: {
           x: {
             type: 'time', // Use the time scale
@@ -114,7 +157,13 @@ class BluetoothRoastLogger {
             ticks: {
               display: false,
               autoSkip: true,
-              maxTicksLimit: 10 // Adjust this value to control the number of ticks shown
+              maxTicksLimit: 10, // Adjust this value to control the number of ticks shown
+              color: '#73808b',
+              font: {
+                family: 'DM Sans',
+                  size: 15,
+                weight: 500
+              }
             },
           },
           y: {
@@ -122,10 +171,22 @@ class BluetoothRoastLogger {
             position: 'left',
             title: {
               display: true,
-              text: 'Temperature (°F)'
+              text: 'Temperature (°F)',
+              color: '#687684',
+              font: {
+                family: 'DM Sans',
+                  size: 16,
+                weight: 600
+              }
             },
             ticks: {
-              beginAtZero: false
+              beginAtZero: false,
+              color: '#73808b',
+              font: {
+                family: 'DM Sans',
+                  size: 15,
+                weight: 500
+              }
             }
           },
           y1: {
@@ -133,10 +194,22 @@ class BluetoothRoastLogger {
             position: 'right',
             title: {
               display: true,
-              text: 'Rate of Rise (°F/min)'
+              text: 'Rate of Rise (°F/min)',
+              color: '#687684',
+              font: {
+                family: 'DM Sans',
+                  size: 16,
+                weight: 600
+              }
             },
             ticks: {
               beginAtZero: false,
+              color: '#73808b',
+              font: {
+                family: 'DM Sans',
+                  size: 15,
+                weight: 500
+              }
             },
             min: -50,
             max: 50,
@@ -167,7 +240,7 @@ class BluetoothRoastLogger {
     document.getElementById('pinButton').style.display = (this.isLogging() || this.isRoasting() || !this.loadedRoastData || !this.loadedRoastData.roastEndTime || this.roastDataToMatch) ? 'none' : 'inline-block';
     document.getElementById('unpinButton').style.display = (this.isLogging() || !this.roastDataToMatch) ? 'none' : 'inline-block';
     document.getElementById("roastStartTime").textContent = this.roastStartTime ?
-      this.roastStartTime.toLocaleTimeString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
+      this.roastStartTime.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
       : "-";
   }
 

@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Roast Logger</title>
-  <link rel="stylesheet" href="styles.css?v=0.0.13">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=0.0.15">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
@@ -20,7 +23,11 @@
 <body>
   <div class="container">
     <div class="header">
-      <h1>Roast Logger<span id="headerMessage"></span></h1>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>Roast Logger</h1>
+      </div>
+      <span id="headerMessage" class="header-message"></span>
     </div>
     <!-- Container for FirebaseUI -->
     <div id="firebaseui-auth-container"></div>
@@ -53,7 +60,7 @@
       <div class="section coffee-section">
         <div class="coffee-input-container">
           <div class="coffee-input">
-            <label for="coffeeName">Batch #:</label>
+            <label for="coffeeBatchNum">Batch #:</label>
             <input id="coffeeBatchNum" name="coffeeBatchNum" readonly>
           </div>
           <div class="coffee-input">
@@ -79,23 +86,29 @@
       <div class="section status">
         <div class="status-grid">
           <div class="status-item">
-            <strong>Start Time:</strong> <span id="roastStartTime">-</span>
+            <span class="status-label">Start Time</span>
+            <strong id="roastStartTime">-</strong>
           </div>
           <div class="status-item">
-            <strong>Duration:</strong> <span id="duration">-</span>
+            <span class="status-label">Duration</span>
+            <strong id="duration">-</strong>
           </div>
           <div class="status-item">
-            <strong>FC:</strong> <span id="fc-time">-</span>
+            <span class="status-label">FC</span>
+            <strong id="fc-time">-</strong>
           </div>
           
           <div class="status-item">
-            <strong>BT:</strong> <span id="BT" style="color: rgb(72, 152, 214);">-</span>
+            <span class="status-label">Bean Temp</span>
+            <strong id="BT" class="temperature-bt">-</strong>
           </div>
           <div class="status-item">
-            <strong>ET:</strong> <span id="ET" style="color: rgb(212, 20, 61);">-</span>
+            <span class="status-label">Environment</span>
+            <strong id="ET" class="temperature-et">-</strong>
           </div>
           <div class="status-item">
-            <strong>RoR (F/min):</strong> <span id="RoR" style="color: rgb(65, 172, 67);">-</span>
+            <span class="status-label">RoR <small>°F/min</small></span>
+            <strong id="RoR" class="temperature-ror">-</strong>
           </div>
         </div>
       </div>
@@ -126,7 +139,7 @@
     firebase.auth().onAuthStateChanged((user) => {
       if (user) {
         console.log("User is signed in:", user);
-        document.getElementById("headerMessage").innerText = " - Hi, " + user.displayName;
+        document.getElementById("headerMessage").innerText = "Hi, " + (user.displayName || "roaster");
         // Show main content
         document.getElementById('main-content').style.display = 'block';
         // Init app
@@ -161,6 +174,6 @@
       }
     });
   </script>
-  <script src="index.js?v=0.0.35"></script>
+  <script src="index.js?v=0.0.36"></script>
 </body>
 </html>
