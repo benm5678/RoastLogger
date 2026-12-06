@@ -596,21 +596,10 @@ class BluetoothRoastLogger {
 
     // Load data to match
     if (this.roastDataToMatch) {
-      const hasCache = this.roastDataToMatchCache && this.roastDataToMatchCache.coffeeBatchNum === this.roastDataToMatch.coffeeBatchNum;
-      if (!hasCache) this.roastDataToMatchCache = { coffeeBatchNum: this.roastDataToMatch.coffeeBatchNum };
-      const logDataToMatchCutoff = new Date(this.roastDataToMatch.roastStartTime - (15 * 60 * 1000))  // Load 5min pre-roast data
-      const logDataToMatch = this.roastDataToMatch.logData.filter(entry => entry.logTime > logDataToMatchCutoff);
-      let earliestTimeToMatch = this.roastStartTime ? this.roastDataToMatch.roastStartTime : null;
-      if (!earliestTimeToMatch)
-        earliestTimeToMatch = hasCache && this.roastDataToMatchCache.earliestTime ? this.roastDataToMatchCache.earliestTime : (this.roastDataToMatchCache.earliestTime = new Date(Math.min(...logDataToMatch.map(entry => entry.logTime))));
-      const didEarliestTimeChange = this.roastDataToMatchCache.previousEarliestTime !== earliestTimeToMatch;
-      const filteredDataToMatch = hasCache && !didEarliestTimeChange ? this.roastDataToMatchCache.filteredData : this.roastDataToMatchCache.filteredData = logDataToMatch.filter(entry =>
-        entry.logTime >= earliestTimeToMatch &&
-        (!this.roastStartTime || entry.logTime <= this.roastDataToMatch.roastEndTime)
+      const earliestTimeToMatch = this.roastDataToMatch.roastStartTime;
+      const filteredDataToMatch = this.roastDataToMatch.logData.filter(entry =>
+        entry.logTime >= earliestTimeToMatch && entry.logTime <= this.roastDataToMatch.roastEndTime
       );
-
-      this.roastDataToMatchCache.previousEarliestTime = earliestTimeToMatch;
-
 
       // Update chart datasets
       this.chart.data.datasets[3] = {
