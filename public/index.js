@@ -704,7 +704,7 @@ class BluetoothRoastLogger {
       const stageDuration = stageEnd - stageStart;
       const minutes = Math.floor(stageDuration / 60);
       const seconds = Math.floor(stageDuration % 60);
-      const percentage = ((stageDuration / totalRoastTime) * 100).toFixed(1);
+      const percentage = ((stageDuration / totalRoastTime) * 100).toFixed(0);
       return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')} (${percentage}%)`;
     }
 
@@ -722,7 +722,7 @@ class BluetoothRoastLogger {
   createSegment(duration, total, className, label) {
     const segment = document.createElement('div');
     segment.className = `segment ${className}`;
-    const percentage = ((duration / total) * 100).toFixed(1);
+    const percentage = ((duration / total) * 100).toFixed(0);
     segment.style.width = `${percentage}%`;
     segment.textContent = `${label} (${this.formatTime(duration)} / ${percentage}%)`;
     return segment;
